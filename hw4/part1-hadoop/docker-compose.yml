@@ -1,0 +1,110 @@
+services:
+  namenode:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-namenode
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    env_file:
+      - ./hadoop.env
+    environment:
+      ENSURE_NAMENODE_DIR: "/data/dfs/name"
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - namenode_data:/data
+      - ./mapreduce:/opt/mapreduce:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9870"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  datanode1:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-datanode1
+    hostname: datanode1
+    command: ["hdfs", "datanode"]
+    env_file:
+      - ./hadoop.env
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - datanode1_data:/data
+
+  datanode2:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-datanode2
+    hostname: datanode2
+    command: ["hdfs", "datanode"]
+    env_file:
+      - ./hadoop.env
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - datanode2_data:/data
+
+  datanode3:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-datanode3
+    hostname: datanode3
+    command: ["hdfs", "datanode"]
+    env_file:
+      - ./hadoop.env
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - datanode3_data:/data
+
+  resourcemanager:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-resourcemanager
+    hostname: resourcemanager
+    command: ["yarn", "resourcemanager"]
+    env_file:
+      - ./hadoop.env
+    ports:
+      - "8088:8088"
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  nodemanager:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-nodemanager
+    hostname: nodemanager
+    command: ["yarn", "nodemanager"]
+    env_file:
+      - ./hadoop.env
+    depends_on:
+      resourcemanager:
+        condition: service_started
+      namenode:
+        condition: service_healthy
+
+  hdfs-init:
+    image: apache/hadoop:3.4.1
+    container_name: hadoop-hdfs-init
+    env_file:
+      - ./hadoop.env
+    depends_on:
+      namenode:
+        condition: service_healthy
+      datanode1:
+        condition: service_started
+      datanode2:
+        condition: service_started
+      datanode3:
+        condition: service_started
+    volumes:
+      - ./init:/opt/init:ro
+    command: ["/bin/bash", "/opt/init/init-hdfs.sh"]
+
+volumes:
+  namenode_data:
+  datanode1_data:
+  datanode2_data:
+  datanode3_data:
